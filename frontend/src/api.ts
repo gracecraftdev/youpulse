@@ -54,6 +54,11 @@ const base = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replace(/
 async function request<T>(path: string, method = 'GET', signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(method === 'GET' ? 8000 : 120000)
   const response = await fetch(base + path, { method, signal: signal ? AbortSignal.any([timeout, signal]) : timeout })
+  if (response.status === 429) {
+    const seconds = Number(response.headers.get('Retry-After'))
+    const wait = Number.isSafeInteger(seconds) && seconds > 0 ? ` Tente novamente em ${seconds} s.` : ' Aguarde e tente novamente.'
+    throw new Error(`O limite de análises foi atingido.${wait}`)
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: unknown } | null
     throw new Error(typeof body?.detail === 'string' ? body.detail : `A API retornou HTTP ${response.status}.`)
@@ -72,6 +77,7 @@ async function listAll<T>(path: string, signal?: AbortSignal) {
 
 export const api = {
   health: (signal?: AbortSignal) => request<{ status: 'ok' }>('/health', 'GET', signal),
+  project: (signal?: AbortSignal) => request<{ reset_enabled: boolean }>('/', 'GET', signal),
   scenarios: (signal?: AbortSignal) => request<Scenario[]>('/api/scenarios', 'GET', signal),
   dashboard: (signal?: AbortSignal) => request<Dashboard>('/api/dashboard', 'GET', signal),
   events: (signal?: AbortSignal) => listAll<Event>('/api/events', signal),

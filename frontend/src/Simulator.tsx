@@ -5,8 +5,8 @@ import { EventTable } from './Collections'
 import { Badge, Empty, PanelTitle, SignalConnection } from './components'
 import { formatDate, number, provenance, scenarios } from './presentation'
 
-export function Simulator({ catalog, result, busy, online, run, reset }: {
-  catalog: Scenario[]; result: Analysis | null; busy: string | null; online: boolean
+export function Simulator({ catalog, result, busy, online, resetEnabled, run, reset }: {
+  catalog: Scenario[]; result: Analysis | null; busy: string | null; online: boolean; resetEnabled: boolean
   run: (id: ScenarioId) => void; reset: () => void
 }) {
   const confirmation = useRef<HTMLDialogElement>(null)
@@ -32,7 +32,7 @@ export function Simulator({ catalog, result, busy, online, run, reset }: {
       {result.incidents.map(item => <SignalConnection incident={item} analysisId={result.id} key={item.id} />)}
       <section className="panel"><PanelTitle title="Eventos do último lote" subtitle="Registros simulados retornados pela API" />{result.events.length ? <EventTable events={result.events} analysisId={result.id} /> : <Empty title="Nenhum evento no lote" />}</section>
     </>}
-    <section className="panel reset-panel"><div className="icon-square red"><FlaskConical size={20} /></div><div><h2>Dados demonstrativos</h2><p>Limpe os eventos, incidentes e análises salvos neste ambiente.</p></div><button className="button danger" disabled={!!busy || !online} onClick={() => confirmation.current?.showModal()}><Trash2 size={16} /> Limpar dados</button></section>
+    <section className="panel reset-panel"><div className="icon-square red"><FlaskConical size={20} /></div><div><h2>Dados demonstrativos</h2><p>{resetEnabled ? 'Limpe os eventos, incidentes e análises salvos neste ambiente.' : 'O histórico é compartilhado. A limpeza está desativada neste ambiente.'}</p></div>{resetEnabled && <button className="button danger" disabled={!!busy || !online} onClick={() => confirmation.current?.showModal()}><Trash2 size={16} /> Limpar dados</button>}</section>
     <dialog ref={confirmation} aria-labelledby="reset-title"><h2 id="reset-title">Limpar dados demonstrativos?</h2><p>Os eventos, incidentes e análises salvos nesta demonstração serão excluídos.</p>
       <div className="dialog-actions"><button className="button secondary" autoFocus onClick={() => confirmation.current?.close()}>Cancelar</button><button className="button danger" onClick={() => { confirmation.current?.close(); reset() }}>Confirmar limpeza</button></div></dialog>
   </div>

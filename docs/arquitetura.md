@@ -18,7 +18,7 @@ Em um e-commerce, cada área pode observar só uma parte de um problema. Um aume
 - Os impactos são estimativas contra a referência. Para estimar a diferença de conversões, o volume de sessões é necessário. Não foram inferidos valores financeiros nem dados internos da YouShop.
 - O rótulo de dados simulados se aplica também aos eventos analisados com IA real. O enriquecimento validado confirma o formato e a existência das referências. A interpretação e as recomendações ainda precisam de revisão humana.
 - Use somente dados fictícios, inclusive no identificador de escopo. Mantenha a chave no ambiente do backend. Se configurar um provedor externo, use HTTPS. A indisponibilidade do provedor preserva o resultado local.
-- O MVP destina-se à demonstração local. A rota de reset exclui todos os registros do SQLite da demonstração. A API não possui autenticação. CORS limita o acesso pelo navegador e não autentica clientes.
+- Na demonstração local, a rota de reset exclui os registros do SQLite. Em produção, o histórico fictício é público e compartilhado, o reset está bloqueado e os resultados existentes são preservados. A API não possui autenticação. CORS limita o acesso pelo navegador e não autentica clientes.
 
 ## Possibilidades de evolução
 
