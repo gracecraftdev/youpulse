@@ -28,7 +28,7 @@ class AIService:
             base_url=settings.get("YOUPULSE_AI_BASE_URL", "https://api.openai.com/v1").strip(),
         )
 
-    def enrich(self, incident: Incident) -> None:
+    def enrich(self, incident: Incident) -> int | None:
         if not self.api_key or not self.model:
             return
 
@@ -97,6 +97,9 @@ class AIService:
                 429: "limite de requisições",
             }.get(status, "falha HTTP do provedor")
             logger.warning("IA indisponível: HTTP %d (%s).", status, category)
+            if status == 429:
+                retry_after = error.response.headers.get("Retry-After", "")
+                return max(1, min(3600, int(retry_after))) if retry_after.isascii() and retry_after.isdigit() and len(retry_after) <= 5 else 60
             return
         except httpx.TimeoutException as error:
             logger.warning("IA indisponível: timeout (%s).", type(error).__name__)
@@ -114,3 +117,4 @@ class AIService:
 
         incident.ai_insight = insight
         incident.ai_status = "aplicada"
+        return None

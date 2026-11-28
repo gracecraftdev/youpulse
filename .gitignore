@@ -12,6 +12,10 @@ __pycache__/
 # Banco de dados
 *.db
 *.sqlite3
+*.sqlite
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 
 # Frontend
 node_modules/

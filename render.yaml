@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: youpulse-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    autoDeployTrigger: 'off'
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-}" --no-server-header --no-access-log
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: '3.14.8'
+      - key: YOUPULSE_ENV
+        value: production
+      - key: YOUPULSE_CORS_ORIGINS
+        sync: false
+      - key: YOUPULSE_AI_API_KEY
+        sync: false
+      - key: YOUPULSE_AI_MODEL
+        value: openai/gpt-oss-20b
+      - key: YOUPULSE_AI_BASE_URL
+        value: https://api.groq.com/openai/v1
