@@ -15,7 +15,7 @@ const pages = {
   sobre: { label: 'Sobre o YouPulse', icon: Info, summary: 'Conheça a proposta e os limites do protótipo.' },
 }
 type Page = keyof typeof pages
-type Snapshot = { dashboard: DashboardData; events: Event[]; incidents: IncidentRecord[]; catalog: Scenario[]; dates: Map<string, string>; latest: Analysis | null }
+type Snapshot = { dashboard: DashboardData; events: Event[]; incidents: IncidentRecord[]; catalog: Scenario[]; dates: Map<string, string>; latest: Analysis | null; resetEnabled: boolean }
 
 function route() {
   const [page, id, analysisId] = location.hash.slice(1).split('/')
@@ -24,9 +24,10 @@ function route() {
 
 function loadSnapshot(signal: AbortSignal): Promise<Snapshot> {
   return Promise.all([
-    api.health(signal), api.dashboard(signal), api.events(signal), api.incidents(signal), api.scenarios(signal), api.history(signal),
-  ]).then(async ([, dashboard, events, incidents, catalog, history]) => ({
+    api.health(signal), api.dashboard(signal), api.events(signal), api.incidents(signal), api.scenarios(signal), api.history(signal), api.project(signal),
+  ]).then(async ([, dashboard, events, incidents, catalog, history, project]) => ({
     dashboard, events, incidents, catalog,
+    resetEnabled: project.reset_enabled === true,
     dates: new Map(history.map(item => [item.id, item.created_at])),
     latest: dashboard.latest_analysis ? await api.analysis(dashboard.latest_analysis.id, signal) : null,
   }))
@@ -160,7 +161,7 @@ export default function App() {
           {page === 'visao' && <Suspense fallback={<Loading />}><Dashboard data={snapshot.dashboard} events={snapshot.events} incidents={snapshot.incidents} dates={snapshot.dates} /></Suspense>}
           {page === 'eventos' && (id && analysisId ? <HistoricalEvent key={`${id}/${analysisId}`} id={id} analysisId={analysisId} /> : <Events events={snapshot.events} eventId={id} />)}
           {page === 'incidentes' && (id ? <IncidentRoute key={id} id={id} dates={snapshot.dates} /> : <Incidents incidents={snapshot.incidents} dates={snapshot.dates} />)}
-          {page === 'simulador' && <Simulator catalog={snapshot.catalog} result={result ?? snapshot.latest} busy={busy} online={network === 'ready'} run={scenario => void perform(scenario)} reset={() => void perform('reset')} />}
+          {page === 'simulador' && <Simulator catalog={snapshot.catalog} result={result ?? snapshot.latest} busy={busy} online={network === 'ready'} resetEnabled={snapshot.resetEnabled} run={scenario => void perform(scenario)} reset={() => void perform('reset')} />}
         </> : network === 'loading' ? <Loading /> : <section className="panel"><Empty title="Dados indisponíveis" /></section>}
       </main>
     </div>

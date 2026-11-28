@@ -79,7 +79,7 @@ foreach ($cenario in 'checkout', 'tracking', 'delivery', 'normal') {
 
 As listagens de eventos, incidentes e análises aceitam `limit` (padrão 20, máximo 100) e `offset` (padrão 0). O painel conta eventos distintos por ID e incidentes por execução. Uma reanálise gera um resultado e, se houver evidências, novos registros de incidente.
 
-`POST /api/analyze` aceita um objeto `{"events": [...]}`. Sem corpo, reanalisa os eventos da execução mais recente. Com histórico vazio, retorna evidências insuficientes. `POST /api/reset` retorna HTTP 204 e esvazia os dados locais de eventos, incidentes, análises e simulações.
+`POST /api/analyze` reanalisa os eventos da execução mais recente quando chamado sem corpo. No modo local, também aceita `{"events": [...]}`. Com histórico vazio, retorna evidências insuficientes. O reset local retorna HTTP 204 e esvazia os dados demonstrativos. Na demonstração pública, reset e envio de lotes próprios retornam HTTP 403.
 
 Cada evento recebe um UUID quando o cliente omite o ID. Na resposta, `evidence[].event_id` referencia o evento em `events[].id`. A comparação usa o valor do período observado e uma referência de período equivalente informada no próprio evento. O campo `scope` identifica a operação a correlacionar, como uma loja. Use ISO 8601 com fuso em `observed_at`. Taxas de conversão são expressas em pontos-base, em que 500 representa 5%. O volume opcional representa o número de sessões do período observado.
 
@@ -107,3 +107,7 @@ A API indica `analysis_method: regras` para resultados locais e `analysis_method
 Para usar a Groq, defina `YOUPULSE_AI_BASE_URL=https://api.groq.com/openai/v1`, `YOUPULSE_AI_MODEL=openai/gpt-oss-20b` e a chave do provedor em `backend/.env`. Após trocar a chave, encerre a instância anterior do Uvicorn, inicie uma única instância na porta 8000 e execute um novo checkout. A mensagem de inicialização informa se a IA está configurada e de onde veio a credencial. O backend solicita um esquema JSON estrito para esse modelo e valida o resultado com Pydantic. Em caso de fallback, registra a categoria da falha sem incluir credenciais ou o corpo da resposta.
 
 O desenho dos componentes, a hipótese do problema, a revisão humana e os limites do MVP estão em [Arquitetura e limites](docs/arquitetura.md).
+
+## Publicação
+
+Consulte o [guia de publicação](docs/publicacao.md) para configurar Render e Vercel, revisar os limites da demonstração pública e conferir o comportamento esperado do SQLite.

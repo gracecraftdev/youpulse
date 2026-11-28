@@ -75,7 +75,8 @@ def test_window_scope_and_missing_volume():
     assert len(isolated.anomalies) == 2
 
 
-def test_custom_request_validation(tmp_path):
+def test_custom_request_validation(tmp_path, monkeypatch):
+    monkeypatch.setenv("YOUPULSE_ANALYSES_PER_MINUTE", "10")
     with TestClient(create_app(tmp_path / "runs.sqlite3", AIService("", "", ""))) as client:
         assert client.get("/").json()["name"] == "YouPulse"
         assert client.get("/health").json() == {"status": "ok"}
