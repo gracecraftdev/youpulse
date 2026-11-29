@@ -75,8 +75,27 @@ async function listAll<T>(path: string, signal?: AbortSignal) {
   }
 }
 
+export async function probeHealth(signal: AbortSignal): Promise<'ready' | 'retry' | 'unavailable'> {
+  const response = await fetch(base + '/health', {
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    const { status } = response
+    return status === 408 || status === 429 || status >= 500 ? 'retry' : 'unavailable'
+  }
+  try {
+    const body: unknown = await response.json()
+    return (body as { status?: unknown } | null)?.status === 'ok' ? 'ready' : 'retry'
+  } catch (failure) {
+    // The hosting proxy can serve a loading page before the API answers.
+    if (failure instanceof SyntaxError) return 'retry'
+    throw failure
+  }
+}
+
 export const api = {
-  health: (signal?: AbortSignal) => request<{ status: 'ok' }>('/health', 'GET', signal),
   project: (signal?: AbortSignal) => request<{ reset_enabled: boolean }>('/', 'GET', signal),
   scenarios: (signal?: AbortSignal) => request<Scenario[]>('/api/scenarios', 'GET', signal),
   dashboard: (signal?: AbortSignal) => request<Dashboard>('/api/dashboard', 'GET', signal),
