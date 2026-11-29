@@ -5,6 +5,7 @@ import { Events, Incidents } from './Collections'
 import { Empty, IncidentDetail } from './components'
 import { Simulator } from './Simulator'
 import About from './About'
+import { connectToApi } from './connection'
 
 const Dashboard = lazy(() => import('./Dashboard'))
 const pages = {
@@ -24,8 +25,8 @@ function route() {
 
 function loadSnapshot(signal: AbortSignal): Promise<Snapshot> {
   return Promise.all([
-    api.health(signal), api.dashboard(signal), api.events(signal), api.incidents(signal), api.scenarios(signal), api.history(signal), api.project(signal),
-  ]).then(async ([, dashboard, events, incidents, catalog, history, project]) => ({
+    api.dashboard(signal), api.events(signal), api.incidents(signal), api.scenarios(signal), api.history(signal), api.project(signal),
+  ]).then(async ([dashboard, events, incidents, catalog, history, project]) => ({
     dashboard, events, incidents, catalog,
     resetEnabled: project.reset_enabled === true,
     dates: new Map(history.map(item => [item.id, item.created_at])),
@@ -35,6 +36,20 @@ function loadSnapshot(signal: AbortSignal): Promise<Snapshot> {
 
 function Loading() {
   return <div className="panel loading" role="status"><LoaderCircle size={22} className="animate-spin" /> Carregando dados…</div>
+}
+
+function ConnectionPanel({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return <section className="connection-panel" aria-labelledby="connection-title">
+    <div className={`connection-symbol${failed ? '' : ' pulsing'}`} aria-hidden="true">
+      {failed ? <WifiOff size={30} /> : <Activity size={30} />}
+    </div>
+    <div role={failed ? 'alert' : 'status'}>
+      <h2 id="connection-title">{failed ? 'Não foi possível conectar ao YouPulse' : 'Inicializando a inteligência operacional...'}</h2>
+      <p>{failed ? 'A API continua indisponível. Verifique sua conexão e tente novamente.' : 'O servidor está sendo ativado. No primeiro acesso, esse processo pode levar alguns minutos.'}</p>
+    </div>
+    {failed ? <button className="button primary" onClick={retry}><RefreshCw size={16} aria-hidden="true" /> Tentar novamente</button>
+      : <LoaderCircle className="connection-spinner" size={22} aria-hidden="true" />}
+  </section>
 }
 
 function IncidentRoute({ id, dates }: { id: string; dates: Map<string, string> }) {
@@ -71,7 +86,9 @@ export default function App() {
   const [mobile, setMobile] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [network, setNetwork] = useState<'loading' | 'ready' | 'offline'>('loading')
+  const [connection, setConnection] = useState<'checking' | 'starting' | 'connected' | 'failed'>('checking')
   const [busy, setBusy] = useState<string | null>(null)
+  const pendingAction = useRef(false)
   const [result, setResult] = useState<Analysis | null>(null)
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null)
   const [revision, setRevision] = useState(0)
@@ -91,23 +108,43 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    loadSnapshot(controller.signal).then(data => {
-      if (!controller.signal.aborted) {
+    const { signal } = controller
+    async function load() {
+      const connected = await connectToApi(signal, () => setConnection('starting'))
+      signal.throwIfAborted()
+      setConnection(connected ? 'connected' : 'failed')
+      if (!connected) {
+        setNetwork('offline')
+        return
+      }
+      try {
+        const data = await loadSnapshot(signal)
+        signal.throwIfAborted()
         setSnapshot(data)
         setNetwork('ready')
+      } catch {
+        if (signal.aborted) return
+        controller.abort()
+        setNetwork('offline')
       }
-    }).catch(() => {
-      if (!controller.signal.aborted) setNetwork('offline')
+    }
+    void load().catch(() => {
+      if (signal.aborted) return
+      setConnection('failed')
+      setNetwork('offline')
     })
     return () => controller.abort()
   }, [revision])
 
   function refresh() {
+    setConnection('checking')
     setNetwork('loading')
     setRevision(value => value + 1)
   }
 
   async function perform(action: ScenarioId | 'reanalyze' | 'reset') {
+    if (pendingAction.current || network !== 'ready') return
+    pendingAction.current = true
     setBusy(action)
     setFeedback(null)
     try {
@@ -126,6 +163,7 @@ export default function App() {
       setFeedback({ text: failure instanceof Error && !(failure instanceof TypeError) ? failure.message : 'Não foi possível concluir a operação. Verifique a conexão com a API.', error: true })
       refresh()
     } finally {
+      pendingAction.current = false
       setBusy(null)
     }
   }
@@ -149,20 +187,21 @@ export default function App() {
     <div className="workspace">
       <header className="topbar">
         <div className="topbar-label"><button className="icon-button menu-toggle" aria-label={mobile ? 'Fechar menu' : 'Abrir menu'} aria-controls="navigation" aria-expanded={mobile} onClick={() => setMobile(value => !value)}>{mobile ? <X size={21} /> : <Menu size={21} />}</button><span>Monitoramento operacional</span><img className="mobile-brand" src="/pulse.svg" width="30" height="30" alt="YouPulse" /></div>
-        <div className="topbar-status"><span className={`pill connectivity ${network}`} role="status"><i />{network === 'ready' ? 'API conectada' : network === 'offline' ? 'API indisponível' : 'Conectando à API'}</span><span className="pill demo"><FlaskConical size={14} /> Demonstração</span><span className="pill mode"><ShieldCheck size={14} />{network === 'ready' ? mode : 'Modo a verificar'}</span></div>
+        <div className="topbar-status"><span className={`pill connectivity ${connection === 'connected' ? 'ready' : connection === 'failed' ? 'offline' : 'loading'}`} role="status"><i />{{ connected: 'API conectada', failed: 'API indisponível', starting: 'Servidor inicializando', checking: 'Conectando à API' }[connection]}</span><span className="pill demo"><FlaskConical size={14} /> Demonstração</span><span className="pill mode"><ShieldCheck size={14} />{network === 'ready' ? mode : 'Modo a verificar'}</span></div>
       </header>
       <main id="conteudo" className="content">
         <div className="page-heading"><div><h1 ref={title} tabIndex={-1}>{pages[page].label}</h1><p>{pages[page].summary}</p></div>
           {(page === 'visao' || page === 'simulador') && <div className="page-actions"><button className="button secondary" onClick={refresh} disabled={network === 'loading' || !!busy}><RefreshCw size={16} /> Atualizar</button><button className="button primary" disabled={network !== 'ready' || !!busy || !snapshot?.dashboard.total_events} onClick={() => void perform('reanalyze')}><AudioLines size={16} />{busy === 'reanalyze' ? 'Analisando…' : 'Reanalisar lote'}</button></div>}
         </div>
-        {network === 'offline' && <div className="notice error" role="alert"><WifiOff size={19} /><div><strong>Não foi possível conectar à API.</strong><p>Verifique se o backend está em execução e se a origem do frontend está permitida.</p></div><button className="button secondary" onClick={refresh}>Tentar novamente</button></div>}
+        {(connection === 'starting' || connection === 'failed') && <ConnectionPanel failed={connection === 'failed'} retry={refresh} />}
+        {network === 'offline' && connection === 'connected' && <div className="notice error" role="alert"><WifiOff size={19} /><div><strong>Não foi possível carregar os dados.</strong><p>Tente atualizar os dados da aplicação.</p></div><button className="button secondary" onClick={refresh}>Tentar novamente</button></div>}
         {feedback && <div className={`notice ${feedback.error ? 'error' : 'success'}`} role={feedback.error ? 'alert' : 'status'}><span>{feedback.text}</span><button className="icon-button" aria-label="Dispensar aviso" onClick={() => setFeedback(null)}><X size={16} /></button></div>}
         {page === 'sobre' ? <About /> : snapshot ? <>
           {page === 'visao' && <Suspense fallback={<Loading />}><Dashboard data={snapshot.dashboard} events={snapshot.events} incidents={snapshot.incidents} dates={snapshot.dates} /></Suspense>}
           {page === 'eventos' && (id && analysisId ? <HistoricalEvent key={`${id}/${analysisId}`} id={id} analysisId={analysisId} /> : <Events events={snapshot.events} eventId={id} />)}
           {page === 'incidentes' && (id ? <IncidentRoute key={id} id={id} dates={snapshot.dates} /> : <Incidents incidents={snapshot.incidents} dates={snapshot.dates} />)}
           {page === 'simulador' && <Simulator catalog={snapshot.catalog} result={result ?? snapshot.latest} busy={busy} online={network === 'ready'} resetEnabled={snapshot.resetEnabled} run={scenario => void perform(scenario)} reset={() => void perform('reset')} />}
-        </> : network === 'loading' ? <Loading /> : <section className="panel"><Empty title="Dados indisponíveis" /></section>}
+        </> : connection === 'starting' || connection === 'failed' ? null : network === 'loading' ? <Loading /> : <section className="panel"><Empty title="Dados indisponíveis" /></section>}
       </main>
     </div>
   </div>

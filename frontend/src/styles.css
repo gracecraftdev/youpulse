@@ -39,6 +39,15 @@ svg{flex-shrink:0}
 .pill.offline{color:#fda4a4}
 .pill.loading{color:#fcd877}
 .content{max-width:1550px;margin:auto;padding:28px 30px 42px}
+.connection-panel{display:grid;justify-items:center;align-content:center;gap:20px;min-height:clamp(280px,50vh,440px);text-align:center;padding:clamp(20px,5vw,48px);margin-bottom:18px;border:1px solid var(--line);border-radius:13px;background:radial-gradient(ellipse at 50% 12%,#20364b,var(--bg) 70%)}
+.connection-panel h2{font-size:clamp(21px,4vw,30px);font-weight:750;line-height:1.2;letter-spacing:-.025em}
+.connection-panel p{color:var(--muted);line-height:1.55;max-width:46ch;margin:10px auto 0}
+.connection-symbol{width:64px;height:64px;display:grid;place-items:center;border-radius:50%;color:var(--lime);border:1px solid #4c6638;background:#243a2e}
+.connection-symbol.pulsing{animation:connection-pulse 2.2s ease-out infinite}
+.connection-spinner{color:var(--lime);animation:connection-spin 1s linear infinite}
+@keyframes connection-pulse{0%{box-shadow:0 0 0 0 #b0ef2950}80%,100%{box-shadow:0 0 0 16px #b0ef2900}}
+@keyframes connection-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.connection-symbol.pulsing,.connection-spinner{animation:none}}
 .page-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:23px}
 .page-heading h1{font-size:clamp(26px,3vw,36px);font-weight:750;letter-spacing:-.035em;line-height:1.12;margin-bottom:7px}
 .page-heading h1:focus:not(:focus-visible){outline:none}
